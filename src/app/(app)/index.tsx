@@ -1,12 +1,14 @@
 import ChatInput from "@/components/app/ChatInput";
 import { useEffect, useState } from "react";
 import {
-    Keyboard,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    View,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
 } from "react-native";
+
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 export default function Home() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -20,11 +22,28 @@ export default function Home() {
     const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
     const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
 
+    testBackend();
+
     return () => {
       showSub.remove();
       hideSub.remove();
     };
   }, []);
+
+  async function testBackend() {
+  try {
+    const response = await fetch(`${BACKEND_URL}/health`);
+
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log(data);
+  } catch (error) {
+    console.error("Backend connection failed:", error);
+  }
+}
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior="padding">

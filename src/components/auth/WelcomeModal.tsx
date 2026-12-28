@@ -175,7 +175,7 @@ export default function WelcomeModal() {
           </Text>
 
           <Text className="text-secondary text-center">
-            Learning doesn't end when you understand. It ends when you remember.
+              Mivon helps you remember what you've studied, even weeks later.
           </Text>
 
           <View className="gap-4 mt-4">

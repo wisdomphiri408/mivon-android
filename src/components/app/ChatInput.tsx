@@ -1,25 +1,33 @@
 
 import { ArrowUp, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, TextInputContentSizeChangeEvent, View } from 'react-native';
 
 const MIN_HEIGHT = 24;
 const MAX_HEIGHT = 120;
 
-export default function ChatInput({ onSend, onAdd }) {
+export default function ChatInput({
+  onSend,
+  onAdd,
+  sending = false,
+}: {
+  onSend?: (message: string) => void;
+  onAdd?: () => void;
+  sending?: boolean;
+}){
   const [text, setText] = useState('');
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
 
   function handleSend() {
     const message = text.trim();
-    if (!message) return;
+    if (!message || sending) return;
 
     onSend?.(message);
-    setText('');
+    setText("");
     setInputHeight(MIN_HEIGHT);
   }
 
-  function handleContentSizeChange(event) {
+  function handleContentSizeChange(event: TextInputContentSizeChangeEvent) {
     const height = Math.ceil(event.nativeEvent.contentSize.height);
 
     setInputHeight(
@@ -27,7 +35,7 @@ export default function ChatInput({ onSend, onAdd }) {
     );
   }
 
-  const canSend = Boolean(text.trim());
+ const canSend = Boolean(text.trim()) && !sending;
 
   return (
     <View className="w-full rounded-3xl border border-border bg-background p-3">

@@ -24,6 +24,14 @@ export default function ApppLayout() {
               ),
             }}
           />
+          <Stack.Screen
+            name="chat/[chatId]"
+            options={{
+              header: () => (
+                <Header onOpenMenu={() => setSidebarVisible(true)} />
+              ),
+            }}
+          />
         </Stack>
       </View>
     </View>

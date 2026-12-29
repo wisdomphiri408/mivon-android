@@ -15,9 +15,14 @@ import {
 	Text,
 	View,
 } from "react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Logo from "../shared/Logo";
-
+import { SidebarPlan } from './SidebarPlan';
+import { router } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
+import { useAuth } from "@/context/AuthContext";
+import { DBChat, getChats } from "@/lib/database";
+import { supabase } from "../../../lib/supabase";
 
 type SideBarProps = {
   visible: boolean;
@@ -31,15 +36,6 @@ type SideBarProps = {
 
 const DRAWER_WIDTH = 288;
 
-const recentChats = [
-  "Understanding electric fields",
-  "React Native navigation",
-  "Database relationships",
-  "Introduction to capacitors",
-];
-
-
-
 export function SideBar({
   visible,
   onClose,
@@ -51,6 +47,39 @@ export function SideBar({
 }: SideBarProps) {
 	const insets = useSafeAreaInsets();
   const [animationProgress] = useState(() => new Animated.Value(0));
+  const [recentChats, setRecentChats] = useState<DBChat[]>([]);
+
+  const db = useSQLiteContext();
+  const { session } = useAuth();
+
+  useEffect(() => {
+    if (!visible) return;
+    let isMounted = true;
+
+    async function fetchChats() {
+      try {
+        let userId = session?.user?.id;
+        if (!userId) {
+          const { data } = await supabase.auth.getSession();
+          userId = data.session?.user?.id;
+        }
+        if (userId) {
+          const chats = await getChats(db, userId);
+          if (isMounted) {
+            setRecentChats(chats);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load recent chats:", err);
+      }
+    }
+
+    fetchChats();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [db, session, visible]);
 
   useEffect(() => {
     const animation = Animated.timing(animationProgress, {
@@ -133,7 +162,13 @@ export function SideBar({
           <NavItem
             icon={<MessageSquarePlus size={19} color="gray" />}
             label="New Chat"
-            onPress={closeAfterAction(onNewChat)}
+            onPress={closeAfterAction(() => {
+              if (onNewChat) {
+                onNewChat();
+              } else {
+                router.push("/");
+              }
+            })}
           />
 
           <NavItem
@@ -173,48 +208,37 @@ export function SideBar({
           </Text>
 
           <View className="gap-1">
-            {recentChats.map((chat, index) => (
-              <Pressable
-                key={index}
-                onPress={closeAfterAction()}
-                className="flex-row items-center gap-3 rounded-lg px-3 py-3 active:bg-muted"
-              >
-
-                <Text
-                  numberOfLines={1}
-                  className="flex-1 text-sm text-foreground"
+            {recentChats.length === 0 ? (
+              <Text className="px-3 text-xs text-muted-foreground">
+                No recent chats yet
+              </Text>
+            ) : (
+              recentChats.map((chat) => (
+                <Pressable
+                  key={chat.id}
+                  onPress={closeAfterAction(() => {
+                    router.push(`/chat/${chat.id}`);
+                  })}
+                  className="flex-row items-center gap-3 rounded-lg px-3 py-3 active:bg-muted"
                 >
-                  {chat}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    numberOfLines={1}
+                    className="flex-1 text-sm text-foreground"
+                  >
+                    {chat.title || "Untitled Chat"}
+                  </Text>
+                </Pressable>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
 
       {/* Bottom - plan */}
-      <View className="border-t border-border p-4">
-        <View>
-          <Text className="text-sm font-medium text-foreground">
-            Free Plan
-          </Text>
-        </View>
-
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xs text-muted-foreground">
-            200 credits left
-          </Text>
-
-          <Pressable
-            onPress={closeAfterAction(onUpgrade)}
-            className="rounded-full border border-border px-3 py-1.5 active:bg-muted"
-          >
-            <Text className="text-xs font-medium text-foreground">
-              Upgrade
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+       <SidebarPlan
+         onUpgrade={onUpgrade}
+         closeAfterAction={closeAfterAction}
+       />
       </Animated.View>
     </View>
   );

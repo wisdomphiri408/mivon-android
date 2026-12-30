@@ -117,7 +117,10 @@ export default function NewChatScreen() {
         )}
       </ScrollView>
 
-      <View className={`px-4 ${keyboardVisible ? "p-3" : "p-16"}`}>
+    <View
+      className="bg-transparent px-4"
+      style={{ paddingBottom: keyboardVisible ? 12 : 64 }}
+    >
         <ChatInput onSend={handleStartChat} onAdd={() => {}} sending={creating} />
       </View>
     </KeyboardAvoidingView>

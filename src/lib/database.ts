@@ -1,4 +1,3 @@
-
 import type { SQLiteDatabase } from "expo-sqlite";
 
 export async function initializeDatabase(db: SQLiteDatabase) {
@@ -21,6 +20,8 @@ export async function initializeDatabase(db: SQLiteDatabase) {
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
+
+
     CREATE TABLE IF NOT EXISTS messages (
       id TEXT PRIMARY KEY NOT NULL,
       chat_id TEXT NOT NULL,
@@ -35,6 +36,27 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS chat_summaries (
+        chat_id TEXT PRIMARY KEY NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        summarized_through_message_id TEXT,
+        summary_token_count INTEGER NOT NULL DEFAULT 0,
+        source_message_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (chat_id)
+            REFERENCES chats(id)
+            ON DELETE CASCADE,
+
+        FOREIGN KEY (summarized_through_message_id)
+            REFERENCES messages(id)
+            ON DELETE SET NULL,
+
+        CHECK (source_message_count >= 0),
+        CHECK (summary_token_count >= 0)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_chats_user_id
       ON chats(user_id);
 
@@ -43,6 +65,9 @@ export async function initializeDatabase(db: SQLiteDatabase) {
 
     CREATE INDEX IF NOT EXISTS idx_messages_created_at
       ON messages(chat_id, created_at);
+
+    CREATE INDEX IF NOT EXISTS idx_chat_summaries_message_id
+      ON chat_summaries(summarized_through_message_id);
   `);
 }
 
@@ -70,6 +95,16 @@ export type DBMessage = {
   role: "user" | "assistant" | "system";
   content: string;
   created_at: string;
+};
+
+export type DBChatSummary = {
+  chat_id: string;
+  summary: string;
+  summarized_through_message_id: string | null;
+  summary_token_count: number;
+  source_message_count: number;
+  created_at: string;
+  updated_at: string;
 };
 
 export async function createChat(
@@ -151,5 +186,54 @@ export async function updateMessageContent(
   await db.runAsync(
     "UPDATE messages SET content = ? WHERE id = ?",
     [content, messageId]
+  );
+}
+
+export async function getChatSummary(
+  db: SQLiteDatabase,
+  chatId: string
+): Promise<DBChatSummary | null> {
+  return db.getFirstAsync<DBChatSummary>(
+    "SELECT * FROM chat_summaries WHERE chat_id = ?",
+    [chatId]
+  );
+}
+
+export async function upsertChatSummary(
+  db: SQLiteDatabase,
+  summary: Omit<DBChatSummary, "created_at" | "updated_at">
+) {
+  await db.runAsync(
+    `INSERT INTO chat_summaries (
+      chat_id,
+      summary,
+      summarized_through_message_id,
+      summary_token_count,
+      source_message_count
+    )
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET
+      summary = excluded.summary,
+      summarized_through_message_id = excluded.summarized_through_message_id,
+      summary_token_count = excluded.summary_token_count,
+      source_message_count = excluded.source_message_count,
+      updated_at = CURRENT_TIMESTAMP`,
+    [
+      summary.chat_id,
+      summary.summary,
+      summary.summarized_through_message_id,
+      summary.summary_token_count,
+      summary.source_message_count,
+    ]
+  );
+}
+
+export async function deleteChatSummary(
+  db: SQLiteDatabase,
+  chatId: string
+) {
+  await db.runAsync(
+    "DELETE FROM chat_summaries WHERE chat_id = ?",
+    [chatId]
   );
 }

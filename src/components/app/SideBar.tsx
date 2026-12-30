@@ -15,7 +15,7 @@ import {
 	Text,
 	View,
 } from "react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Logo from "../shared/Logo";
 import { SidebarPlan } from './SidebarPlan';
 import { router } from "expo-router";
